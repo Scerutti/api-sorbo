@@ -1,43 +1,89 @@
-import { calcularRankingVentas } from './ranking';
+import { calcularRankingVentas, ProductoRankeable } from './ranking';
+
+const producto = (
+  id: string,
+  soldCount: number | null | undefined,
+  extra: Partial<ProductoRankeable> = {},
+): ProductoRankeable => ({
+  id,
+  nombre: id,
+  stock: 5,
+  ...(soldCount === undefined ? {} : { soldCount }),
+  ...extra,
+});
+
+const puestos = (ranking: Map<string, number | null>, ids: string[]) =>
+  ids.map((id) => ranking.get(id));
 
 describe('calcularRankingVentas', () => {
   it('ordena por unidades vendidas, de mayor a menor', () => {
     const ranking = calcularRankingVentas([
-      { id: 'a', soldCount: 3 },
-      { id: 'b', soldCount: 10 },
-      { id: 'c', soldCount: 5 },
+      producto('a', 3),
+      producto('b', 10),
+      producto('c', 5),
     ]);
 
-    expect(ranking.get('b')).toBe(1);
-    expect(ranking.get('c')).toBe(2);
-    expect(ranking.get('a')).toBe(3);
+    expect(puestos(ranking, ['b', 'c', 'a'])).toEqual([1, 2, 3]);
   });
 
-  it('los empatados comparten puesto y el siguiente salta (1, 2, 2, 4)', () => {
+  it('en un empate va primero el que se vendió más recientemente', () => {
     const ranking = calcularRankingVentas([
-      { id: 'a', soldCount: 9 },
-      { id: 'b', soldCount: 4 },
-      { id: 'c', soldCount: 4 },
-      { id: 'd', soldCount: 1 },
+      producto('calma', 4, { ultimaVenta: new Date('2026-11-01') }),
+      producto('acidez', 4, { ultimaVenta: new Date('2026-11-20') }),
+      producto('menta', 9),
     ]);
 
-    expect([...['a', 'b', 'c', 'd'].map((id) => ranking.get(id))]).toEqual([
-      1, 2, 2, 4,
+    expect(puestos(ranking, ['menta', 'acidez', 'calma'])).toEqual([
+      1, 2, 3,
     ]);
+  });
+
+  it('si también empata la última venta, decide el nombre', () => {
+    const fecha = new Date('2026-11-10');
+    const ranking = calcularRankingVentas([
+      producto('b', 4, { ultimaVenta: fecha }),
+      producto('a', 4, { ultimaVenta: fecha }),
+    ]);
+
+    expect(puestos(ranking, ['a', 'b'])).toEqual([1, 2]);
+  });
+
+  it('los agotados no rankean ni dejan huecos', () => {
+    const ranking = calcularRankingVentas([
+      producto('manzanilla', 20),
+      producto('citric', 15),
+      producto('energizante', 10, { stock: 0 }),
+      producto('clasico', 10, { stock: 0 }),
+      producto('acidez', 8),
+      producto('calma', 8),
+    ]);
+
+    expect(
+      puestos(ranking, [
+        'manzanilla',
+        'citric',
+        'acidez',
+        'calma',
+        'energizante',
+        'clasico',
+      ]),
+    ).toEqual([1, 2, 3, 4, null, null]);
   });
 
   it('los productos sin ventas quedan sin puesto', () => {
     const ranking = calcularRankingVentas([
-      { id: 'a', soldCount: 0 },
-      { id: 'b', soldCount: 2 },
-      { id: 'c' },
-      { id: 'd', soldCount: null },
+      producto('a', 0),
+      producto('b', 2),
+      producto('c', undefined),
+      producto('d', null),
     ]);
 
-    expect(ranking.get('b')).toBe(1);
-    expect(ranking.get('a')).toBeNull();
-    expect(ranking.get('c')).toBeNull();
-    expect(ranking.get('d')).toBeNull();
+    expect(puestos(ranking, ['b', 'a', 'c', 'd'])).toEqual([
+      1,
+      null,
+      null,
+      null,
+    ]);
     expect(ranking.size).toBe(4);
   });
 

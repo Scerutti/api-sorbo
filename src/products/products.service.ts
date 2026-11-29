@@ -20,6 +20,7 @@ import { calcularRankingVentas } from './ranking';
 import { Product, ProductDocument } from './schemas/product.schema';
 import { ProductContract } from '../shared/types/product.types';
 import { CostsService } from '../costs/costs.service';
+import { Sale, SaleDocument } from '../sales/schemas/sale.schema';
 import { StockService } from '../stock/stock.service';
 import {
   TipoCosto,
@@ -45,6 +46,8 @@ export class ProductsService {
     private readonly productModel: Model<ProductDocument>,
     @InjectModel(TipoCosto.name)
     private readonly tipoCostoModel: Model<TipoCostoDocument>,
+    @InjectModel(Sale.name)
+    private readonly saleModel: Model<SaleDocument>,
     @Inject(forwardRef(() => CostsService))
     private readonly costsService: CostsService,
     private readonly stockService: StockService,
@@ -102,8 +105,19 @@ export class ProductsService {
    * más el puesto de cada producto en el ranking de ventas.
    */
   async findCatalogo(): Promise<CatalogoProductDto[]> {
-    const productos = await this.findAll();
-    const ranking = calcularRankingVentas(productos);
+    const [productos, ultimasVentas] = await Promise.all([
+      this.findAll(),
+      this.ultimaVentaPorProducto(),
+    ]);
+    const ranking = calcularRankingVentas(
+      productos.map((producto) => ({
+        id: producto.id,
+        nombre: producto.nombre,
+        soldCount: producto.soldCount,
+        stock: producto.stock,
+        ultimaVenta: ultimasVentas.get(producto.id) ?? null,
+      })),
+    );
 
     return productos.map((producto) =>
       plainToInstance(
@@ -112,6 +126,21 @@ export class ProductsService {
         { excludeExtraneousValues: true },
       ),
     );
+  }
+
+  /**
+   * Fecha de la venta más reciente de cada producto. Desempata el ranking:
+   * entre dos productos con las mismas unidades, va primero el último vendido.
+   */
+  private async ultimaVentaPorProducto(): Promise<Map<string, Date>> {
+    const filas = await this.saleModel
+      .aggregate<{ _id: Types.ObjectId; ultimaVenta: Date }>([
+        { $unwind: '$items' },
+        { $group: { _id: '$items.productId', ultimaVenta: { $max: '$fecha' } } },
+      ])
+      .exec();
+
+    return new Map(filas.map((fila) => [fila._id.toString(), fila.ultimaVenta]));
   }
 
   async findOne(id: string): Promise<ProductResponseDto> {

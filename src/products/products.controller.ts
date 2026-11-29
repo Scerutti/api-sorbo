@@ -50,7 +50,7 @@ export class ProductsController {
   @ApiOperation({
     summary: 'Listado público del catálogo con ranking de ventas',
     description:
-      'Solo campos visibles para clientes. `rankingVentas` es el puesto por unidades vendidas (empates comparten puesto; null = sin ventas). No expone soldCount ni costos.',
+      'Solo campos visibles para clientes. `rankingVentas` es el puesto por unidades vendidas (único y sin huecos; en un empate va primero el vendido más recientemente; null = sin ventas o agotado). No expone soldCount ni costos.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
