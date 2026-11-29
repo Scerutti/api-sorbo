@@ -40,8 +40,9 @@ export class CatalogoProductDto {
   @Type(() => Number)
   stock!: number;
 
-  // Puesto por unidades vendidas (1 = más vendido). Los empatados comparten
-  // puesto (1, 2, 2, 4). `null` si el producto todavía no tiene ventas.
+  // Puesto por unidades vendidas (1 = más vendido), único y sin huecos. En un
+  // empate va primero el vendido más recientemente. `null` si el producto no
+  // tiene ventas o está agotado.
   @ApiProperty({ type: Number, nullable: true })
   @Expose()
   rankingVentas!: number | null;

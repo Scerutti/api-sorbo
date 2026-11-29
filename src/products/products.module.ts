@@ -5,6 +5,7 @@ import { Product, ProductSchema } from './schemas/product.schema';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 import { CostsModule } from '../costs/costs.module';
+import { Sale, SaleSchema } from '../sales/schemas/sale.schema';
 import { StockModule } from '../stock/stock.module';
 import {
   TipoCosto,
@@ -16,6 +17,8 @@ import {
     MongooseModule.forFeature([
       { name: Product.name, schema: ProductSchema },
       { name: TipoCosto.name, schema: TipoCostoSchema },
+      // Solo lectura: el ranking del catálogo desempata por la última venta.
+      { name: Sale.name, schema: SaleSchema },
     ]),
     // forwardRef en ambos extremos: el ciclo
     // Products -> Costs -> Expenses -> Products es tambien un ciclo de require,

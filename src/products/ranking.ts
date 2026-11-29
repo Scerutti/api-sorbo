@@ -1,37 +1,46 @@
+export interface ProductoRankeable {
+  id: string;
+  nombre: string;
+  soldCount?: number | null;
+  stock: number;
+  /** Fecha de la venta más reciente que incluye al producto, si hay. */
+  ultimaVenta?: Date | null;
+}
+
 /**
- * Puesto de cada producto en el ranking de ventas, por id.
+ * Puesto de cada producto en el ranking de ventas del catálogo, por id.
  *
  * - Criterio: unidades vendidas en toda la historia (`soldCount`), de mayor a
  *   menor. Es el mismo dato que usa "Productos Más Vendidos" en web-sorbo.
- * - Empates: comparten puesto y el siguiente salta (1, 2, 2, 4).
- * - Sin ventas (`soldCount` <= 0): no rankean, quedan en `null`.
- * - El stock no influye: un producto agotado conserva su puesto.
+ * - Solo rankean productos con ventas y con stock: el catálogo no muestra los
+ *   agotados, y si ocuparan un puesto el cliente vería huecos (1, 2, 5...).
+ *   Los demás quedan en `null`.
+ * - Puestos únicos y correlativos (1, 2, 3...). Si dos productos vendieron lo
+ *   mismo, va primero el que se vendió más recientemente. Si también empatan
+ *   ahí, decide el nombre para que el orden sea estable.
  */
 export function calcularRankingVentas(
-  productos: ReadonlyArray<{ id: string; soldCount?: number | null }>,
+  productos: ReadonlyArray<ProductoRankeable>,
 ): Map<string, number | null> {
   const ranking = new Map<string, number | null>();
-  const conVentas: Array<{ id: string; soldCount: number }> = [];
+  const rankeables: ProductoRankeable[] = [];
 
-  for (const { id, soldCount } of productos) {
-    const vendidos = soldCount ?? 0;
-    if (vendidos > 0) {
-      conVentas.push({ id, soldCount: vendidos });
+  for (const producto of productos) {
+    if ((producto.soldCount ?? 0) > 0 && producto.stock > 0) {
+      rankeables.push(producto);
     } else {
-      ranking.set(id, null);
+      ranking.set(producto.id, null);
     }
   }
 
-  conVentas.sort((a, b) => b.soldCount - a.soldCount);
+  rankeables.sort(
+    (a, b) =>
+      (b.soldCount ?? 0) - (a.soldCount ?? 0) ||
+      (b.ultimaVenta?.getTime() ?? 0) - (a.ultimaVenta?.getTime() ?? 0) ||
+      a.nombre.localeCompare(b.nombre, 'es'),
+  );
 
-  conVentas.forEach((producto, index) => {
-    const anterior = conVentas[index - 1];
-    const puesto =
-      anterior && anterior.soldCount === producto.soldCount
-        ? (ranking.get(anterior.id) as number)
-        : index + 1;
-    ranking.set(producto.id, puesto);
-  });
+  rankeables.forEach((producto, index) => ranking.set(producto.id, index + 1));
 
   return ranking;
 }
