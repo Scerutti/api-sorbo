@@ -12,9 +12,11 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { plainToInstance } from 'class-transformer';
 import { Model, Types } from 'mongoose';
+import { CatalogoProductDto } from './dto/catalogo-product.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { ProductResponseDto } from './dto/product-response.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { calcularRankingVentas } from './ranking';
 import { Product, ProductDocument } from './schemas/product.schema';
 import { ProductContract } from '../shared/types/product.types';
 import { CostsService } from '../costs/costs.service';
@@ -92,6 +94,23 @@ export class ProductsService {
     ]);
     return products.map((product) =>
       this.mapToDto(product, pricing, stockTotales),
+    );
+  }
+
+  /**
+   * Listado público del catálogo: solo los campos que puede ver un cliente,
+   * más el puesto de cada producto en el ranking de ventas.
+   */
+  async findCatalogo(): Promise<CatalogoProductDto[]> {
+    const productos = await this.findAll();
+    const ranking = calcularRankingVentas(productos);
+
+    return productos.map((producto) =>
+      plainToInstance(
+        CatalogoProductDto,
+        { ...producto, rankingVentas: ranking.get(producto.id) ?? null },
+        { excludeExtraneousValues: true },
+      ),
     );
   }
 

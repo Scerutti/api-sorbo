@@ -13,6 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { CatalogoProductDto } from './dto/catalogo-product.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { ProductResponseDto } from './dto/product-response.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -42,6 +43,22 @@ export class ProductsController {
   })
   async findAll(): Promise<ProductResponseDto[]> {
     return this.productsService.findAll();
+  }
+
+  // Declarado antes de `:id` para que "catalogo" no se tome como un id.
+  @Get('catalogo')
+  @ApiOperation({
+    summary: 'Listado público del catálogo con ranking de ventas',
+    description:
+      'Solo campos visibles para clientes. `rankingVentas` es el puesto por unidades vendidas (empates comparten puesto; null = sin ventas). No expone soldCount ni costos.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    type: CatalogoProductDto,
+    isArray: true,
+  })
+  async findCatalogo(): Promise<CatalogoProductDto[]> {
+    return this.productsService.findCatalogo();
   }
 
   @Get(':id')
